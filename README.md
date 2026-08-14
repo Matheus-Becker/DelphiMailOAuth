@@ -982,4 +982,499 @@ Dependendo da operação, podem ser gerados os arquivos abaixo na pasta do execu
 
 O serviço OAuth monta logs no estilo:
 
+```bash
+curl -X POST "https://login.microsoftonline.com/common/oauth2/v2.0/token"
+  -H "Content-Type: application/x-www-form-urlencoded"
+  -H "UserAgent: Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+  -d "grant_type=authorization_code"
+  -d "code=XXXX"
 ```
+
+Isso ajuda a reproduzir a requisição em ferramentas como:
+
+- Postman
+- Insomnia
+- curl
+- PowerShell
+
+---
+
+## Estrutura de Dados
+
+### TAppConfig
+
+```pascal
+TAppConfig = record
+  EmailConfig: TEmailConfig;
+end;
+```
+
+---
+
+### TEmailConfig
+
+Contém configurações principais de e-mail e OAuth.
+
+Campos:
+
+```pascal
+FromEmail: string;
+FromName: string;
+SMTPHost: string;
+SMTPPort: Integer;
+SMTPUser: string;
+SMTPPass: string;
+ToEmail: string;
+ToName: string;
+IMAPHost: string;
+IMAPPort: Integer;
+POPHost: string;
+POPPort: Integer;
+SecurityType: TSecurityType;
+SSLVersion: TSSLVersion;
+OAuthConfig: TOAuthConfig;
+OAuthMethod: TOAuthMethod;
+```
+
+---
+
+### TMensagem
+
+```pascal
+TMensagem = record
+  Subject: String;
+  ContentType: String;
+  Body: String;
+  Attachments: TArray<string>;
+end;
+```
+
+---
+
+### TOAuthConfig
+
+```pascal
+TOAuthConfig = record
+  ClientId: string;
+  ClientSecret: string;
+  RedirectUri: string;
+  AuthEndpoint: string;
+  TokenEndpoint: string;
+  DeviceEndpoint: string;
+  Scope: string;
+  Username: string;
+  Password: string;
+end;
+```
+
+---
+
+### TOAuthToken
+
+```pascal
+TOAuthToken = record
+  AccessToken: string;
+  RefreshToken: string;
+  ExpiresIn: Integer;
+  ExpiresAt: TDateTime;
+  TokenType: string;
+  function IsValid: Boolean;
+end;
+```
+
+---
+
+### TEmailMessage
+
+Representa uma mensagem de e-mail lida ou processada.
+
+Principais campos:
+
+```pascal
+Id: string;
+MessageId: string;
+Subject: string;
+FromName: string;
+FromEmail: string;
+SenderEmail: string;
+ToList: TArray<string>;
+CcList: TArray<string>;
+BccList: TArray<string>;
+ReplyToList: TArray<string>;
+ReceivedAt: TDateTime;
+SentAt: TDateTime;
+BodyText: string;
+BodyHTML: string;
+IsRead: Boolean;
+IsFlagged: Boolean;
+IsAnswered: Boolean;
+IsDraft: Boolean;
+HasAttachments: Boolean;
+Priority: TEmailPriority;
+Attachments: TArray<TEmailAttachment>;
+```
+
+---
+
+### TEmailAttachment
+
+```pascal
+TEmailAttachment = record
+  Name: string;
+  FileName: string;
+  ContentType: string;
+  Size: Integer;
+  ContentBytes: TBytes;
+  IsInline: Boolean;
+  ContentID: string;
+  ContentLocation: string;
+  ContentDescription: string;
+  CharSet: string;
+  function IsImage: Boolean;
+end;
+```
+
+---
+
+## Segurança
+
+### ⚠️ Segredos em texto puro
+
+O arquivo `config.ini` pode conter:
+
+- senha SMTP;
+- client secret;
+- tokens em logs;
+- respostas OAuth completas.
+
+Não faça commit de:
+
+```text
+config.ini
+*.log
+smtp_debug.txt
+oauth_curl_log.txt
+token_response_log.txt
+GRAPH_API_READ.json
+```
+
+---
+
+### Tokens em logs
+
+O código atual pode registrar informações sensíveis em logs, por exemplo:
+
+- access token;
+- resposta do endpoint de token;
+- headers de autorização em logs cURL.
+
+Para produção:
+
+- remova logs de token;
+- mascare tokens;
+- não grave respostas brutas de token em disco;
+- use logs apenas em ambiente de desenvolvimento.
+
+---
+
+### Boas práticas recomendadas
+
+- Use TLS 1.2 ou superior.
+- Evite SSLv2, SSLv3 e TLS antigo.
+- Não use Implicit para novos projetos.
+- Evite ROPC sempre que possível.
+- Prefira Authorization Code + PKCE para aplicações desktop.
+- Use Client Credentials apenas para daemons/APIs.
+- Armazene refresh tokens com criptografia.
+- Considere usar DPAPI, Windows Credential Manager ou cofre de segredos.
+- Não mantenha `ClientSecret` em repositório público.
+
+---
+
+## Sugestão de .gitignore
+
+Adicione no seu repositório:
+
+```gitignore
+# Configurações locais
+config.ini
+
+# Logs e arquivos de diagnóstico
+*.log
+smtp_debug.txt
+oauth_curl_log.txt
+oauth_curl_get_log.txt
+token_response_log.txt
+GRAPH_API_READ.json
+LSMTP_JSON.json
+IDHTTP_JSON.json
+LHTTPGET_JSON.json
+
+# Delphi
+__history/
+__recovery/
+*.dcu
+*.local
+*.identcache
+*.dproj.local
+*.stat
+
+# Binários
+*.exe
+*.dll
+```
+
+---
+
+## Solução de Problemas
+
+### DLL OpenSSL não encontrada
+
+Erro típico:
+
+```text
+Could not load SSL library
+```
+
+Causa:
+
+- DLLs ausentes;
+- DLLs 32/64 bits incompatíveis;
+- versão OpenSSL incompatível.
+
+Solução:
+
+- coloque as DLLs corretas na pasta do executável;
+- confirme se a aplicação é 32 ou 64 bits;
+- use OpenSSL compatível com o Indy.
+
+---
+
+### Falha de handshake TLS
+
+Possíveis causas:
+
+- servidor exige TLS 1.2;
+- `SSLVersion` incorreto;
+- `Security` incorreto;
+- firewall/proxy bloqueando.
+
+Solução:
+
+```ini
+Security=1
+SSLVersion=5
+```
+
+---
+
+### Erro de autenticação SMTP
+
+Exemplo:
+
+```text
+535 5.7.3 Authentication unsuccessful
+```
+
+Possíveis causas:
+
+- autenticação básica desabilitada;
+- usuário/senha inválidos;
+- MFA exigindo OAuth;
+- escopo OAuth incorreto;
+- SMTP AUTH não habilitado no mailbox.
+
+Solução:
+
+- use OAuth2;
+- verifique permissões;
+- verifique se SMTP está habilitado no usuário/caixa.
+
+---
+
+### Erro 401 na Graph API
+
+Causa:
+
+- token expirado;
+- tenant incorreto;
+- escopo incorreto;
+- consentimento ausente.
+
+Solução:
+
+- obtenha novo token;
+- valide `AuthURL` e `TokenURL`;
+- confira permissões no Azure.
+
+---
+
+### Erro 403 na Graph API
+
+Causa:
+
+- permissão insuficiente;
+- permissão de aplicação sem admin consent;
+- usuário sem licença ou sem acesso.
+
+Solução:
+
+- conceda consentimento de administrador;
+- confira permissões `Mail.Read`, `Mail.ReadWrite`, `Mail.Send`;
+- confirme se o e-mail informado existe no modo App-Only.
+
+---
+
+### Erro 404 na Graph API
+
+Causa:
+
+- e-mail inexistente;
+- pasta inexistente;
+- endpoint App-Only usando e-mail errado.
+
+Solução:
+
+- confira `FromEmail`;
+- use **Listar Pastas**;
+- use o campo **Usar** para informar a pasta correta.
+
+---
+
+### Porta local já em uso
+
+Erro ao subir listener OAuth:
+
+```text
+Port 8080 already in use
+```
+
+Solução:
+
+- feche a aplicação anterior;
+- altere `RedirectURI` para outra porta:
+
+```ini
+RedirectURI=http://localhost:8081/
+```
+
+---
+
+### Device Code não conclui
+
+Sintoma:
+
+```text
+authorization_pending
+```
+
+Isso significa que o usuário ainda não concluiu a autenticação.
+
+Solução:
+
+- abra a URL exibida;
+- digite o código;
+- conclua login e consentimento.
+
+---
+
+### POP3 não mostra flags
+
+Comportamento esperado.
+
+POP3 não suporta flags como IMAP.
+
+Se precisar de:
+
+- lida/não lida;
+- pasta;
+- sinalização;
+- rascunho;
+
+use:
+
+- Graph API;
+- IMAP.
+
+---
+
+### E-mail com caracteres estranhos
+
+Pode acontecer ao ler mensagens com charset diferente.
+
+O projeto contém helper:
+
+```pascal
+FixIndyCharset(...)
+```
+
+Ele tenta corrigir casos comuns como:
+
+- ISO-8859-1
+- Windows-1252
+
+---
+
+### Anexos grandes
+
+Anexos muito grandes podem causar lentidão ou estouro de memória, principalmente porque o projeto carrega bytes em memória.
+
+Recomendações:
+
+- limite o tamanho de anexos;
+- evite carregar muitos anexos simultaneamente;
+- para produção, prefira stream/disco quando possível.
+
+---
+
+## Roadmap
+
+Melhorias sugeridas:
+
+- [ ] Persistir `OAuthMethod` no `config.ini`.
+- [ ] Persistir refresh token com criptografia.
+- [ ] Remover ou mascarar tokens dos logs.
+- [ ] Suporte completo a TLS 1.3.
+- [ ] Preview HTML com `TEdgeBrowser`.
+- [ ] Download de anexos para disco.
+- [ ] Marcar como lido via Graph API.
+- [ ] Excluir e-mail via Graph API.
+- [ ] Envio em lote via `$batch`.
+- [ ] Testes unitários.
+- [ ] Suporte a proxy.
+- [ ] Uso de thread separada para envio/leitura.
+- [ ] Armazenamento seguro de credenciais com DPAPI ou Credential Manager.
+
+---
+
+## Contribuição
+
+1. Faça um fork do projeto.
+2. Crie uma branch:
+
+```bash
+git checkout -b feature/minha-melhoria
+```
+
+3. Commit suas alterações:
+
+```bash
+git commit -m "feat: adiciona suporte a XYZ"
+```
+
+4. Envie para o remoto:
+
+```bash
+git push origin feature/minha-melhoria
+```
+
+5. Abra um Pull Request.
+
+---
+
+## Licença
+
+Este projeto está disponível sob licença de sua escolha.
+
+
+Altere esta seção conforme a licença real do projeto.
