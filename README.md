@@ -220,7 +220,7 @@ Portas comuns usadas pelo projeto:
 Clone o repositório ou baixe os arquivos-fonte.
 
 ```bash
-git clone https://github.com/seu-usuario/seu-repositorio.git
+git clone https://github.com/Matheus-Becker/DelphiMailOAuth.git
 ```
 
 ### 2. Abrir no Delphi
