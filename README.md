@@ -1475,6 +1475,3 @@ git push origin feature/minha-melhoria
 ## Licença
 
 Este projeto está disponível sob licença de sua escolha.
-
-
-Altere esta seção conforme a licença real do projeto.
